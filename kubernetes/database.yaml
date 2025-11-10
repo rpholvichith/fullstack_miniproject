@@ -1,0 +1,64 @@
+# PostgreSQL database config map
+apiVersion: v1
+data:
+  CreateDB.sql: |-
+    CREATE TABLE text (
+      id serial PRIMARY KEY,
+      text VARCHAR ( 100 ) UNIQUE NOT NULL
+    );
+kind: ConfigMap
+metadata:
+  name: pg-init-script
+
+---
+
+# Postgres Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  labels:
+    app: database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: database
+  template:
+    metadata:
+      labels:
+        app: database
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:latest
+        ports:
+        - containerPort: 5432
+        volumeMounts:   # volumes inside container
+        - name: sqlscript
+          mountPath: /docker-entrypoint-initdb.d  # referring to path in container
+        env:
+          - name: POSTGRES_USER
+            value: "postgres"
+          - name: POSTGRES_PASSWORD
+            value: "postgres"
+      volumes:    # volumes under spec: *what* volume is
+        - name: sqlscript
+          configMap:  # referring to config on the node
+            name: pg-init-script
+
+---
+
+# Postgres as a ClusterIP Service for communication with backend
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-service
+  labels:
+    app: database
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5432
+  selector:
+    app: database
